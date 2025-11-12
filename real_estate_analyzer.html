@@ -1,0 +1,1464 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Real Estate Deal Analyzer | מנתח עסקאות נדל"ן</title>
+
+    <!-- External Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary-color: #2563eb;
+            --secondary-color: #1e40af;
+            --success-color: #10b981;
+            --danger-color: #ef4444;
+            --warning-color: #f59e0b;
+            --bg-light: #f8fafc;
+            --bg-white: #ffffff;
+            --text-dark: #1e293b;
+            --text-light: #64748b;
+            --border-color: #e2e8f0;
+            --shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica', 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: var(--text-dark);
+        }
+
+        body[dir="rtl"] {
+            font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: var(--bg-white);
+            border-radius: 16px;
+            box-shadow: var(--shadow-lg);
+            overflow: hidden;
+        }
+
+        header {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            color: white;
+            padding: 30px;
+            text-align: center;
+            position: relative;
+        }
+
+        h1 {
+            font-size: 2rem;
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+
+        .subtitle {
+            opacity: 0.9;
+            font-size: 1.1rem;
+        }
+
+        .lang-toggle {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid white;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        .lang-toggle:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+        }
+
+        [dir="ltr"] .lang-toggle {
+            right: auto;
+            left: 20px;
+        }
+
+        .main-content {
+            padding: 30px;
+        }
+
+        .section {
+            margin-bottom: 40px;
+        }
+
+        .section-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 20px;
+            color: var(--primary-color);
+            border-bottom: 3px solid var(--primary-color);
+            padding-bottom: 10px;
+        }
+
+        .deal-form {
+            background: var(--bg-light);
+            padding: 25px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            border: 2px solid var(--border-color);
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        label {
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: var(--text-dark);
+            font-size: 0.9rem;
+        }
+
+        input, select {
+            padding: 12px;
+            border: 2px solid var(--border-color);
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: all 0.3s;
+            background: white;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            justify-content: center;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .btn-primary {
+            background: var(--primary-color);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: var(--secondary-color);
+        }
+
+        .btn-success {
+            background: var(--success-color);
+            color: white;
+        }
+
+        .btn-danger {
+            background: var(--danger-color);
+            color: white;
+        }
+
+        .btn-warning {
+            background: var(--warning-color);
+            color: white;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 20px;
+        }
+
+        .deals-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .deal-card {
+            background: white;
+            border: 2px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            transition: all 0.3s;
+            position: relative;
+        }
+
+        .deal-card:hover {
+            box-shadow: var(--shadow-lg);
+            transform: translateY(-4px);
+        }
+
+        .deal-card.best-deal {
+            border-color: var(--success-color);
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.05), rgba(16, 185, 129, 0.1));
+        }
+
+        .best-badge {
+            position: absolute;
+            top: -10px;
+            right: 20px;
+            background: var(--success-color);
+            color: white;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 700;
+        }
+
+        [dir="ltr"] .best-badge {
+            right: auto;
+            left: 20px;
+        }
+
+        .deal-card h3 {
+            color: var(--primary-color);
+            margin-bottom: 15px;
+            font-size: 1.3rem;
+        }
+
+        .deal-metric {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .deal-metric:last-child {
+            border-bottom: none;
+        }
+
+        .metric-label {
+            color: var(--text-light);
+            font-size: 0.9rem;
+        }
+
+        .metric-value {
+            font-weight: 700;
+            color: var(--text-dark);
+        }
+
+        .metric-value.positive {
+            color: var(--success-color);
+        }
+
+        .metric-value.negative {
+            color: var(--danger-color);
+        }
+
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: var(--shadow);
+        }
+
+        .comparison-table thead {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            color: white;
+        }
+
+        .comparison-table th,
+        .comparison-table td {
+            padding: 15px;
+            text-align: center;
+            border: 1px solid var(--border-color);
+        }
+
+        .comparison-table tbody tr:hover {
+            background: var(--bg-light);
+        }
+
+        .comparison-table .best-cell {
+            background: rgba(16, 185, 129, 0.1);
+            font-weight: 700;
+            color: var(--success-color);
+        }
+
+        .chart-container {
+            position: relative;
+            height: 400px;
+            margin: 30px 0;
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+        }
+
+        .export-section {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+            padding: 20px;
+            background: var(--bg-light);
+            border-radius: 12px;
+        }
+
+        .remove-btn {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: var(--danger-color);
+            color: white;
+            border: none;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.2rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s;
+        }
+
+        [dir="ltr"] .remove-btn {
+            left: auto;
+            right: 10px;
+        }
+
+        .remove-btn:hover {
+            background: #dc2626;
+            transform: scale(1.1);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-light);
+        }
+
+        .empty-state svg {
+            width: 120px;
+            height: 120px;
+            opacity: 0.3;
+            margin-bottom: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                padding: 15px;
+            }
+
+            h1 {
+                font-size: 1.5rem;
+            }
+
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+
+            .deals-list {
+                grid-template-columns: 1fr;
+            }
+
+            .comparison-table {
+                font-size: 0.85rem;
+            }
+
+            .comparison-table th,
+            .comparison-table td {
+                padding: 8px;
+            }
+
+            .chart-container {
+                height: 300px;
+            }
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .summary-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .summary-card {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            box-shadow: var(--shadow);
+        }
+
+        .summary-card h4 {
+            font-size: 0.9rem;
+            opacity: 0.9;
+            margin-bottom: 10px;
+        }
+
+        .summary-card .value {
+            font-size: 1.8rem;
+            font-weight: 700;
+        }
+    </style>
+</head>
+<body dir="rtl">
+    <div class="container">
+        <header>
+            <button class="lang-toggle" onclick="toggleLanguage()">
+                <span id="langText">English</span>
+            </button>
+            <h1 id="mainTitle">מנתח עסקאות נדל"ן</h1>
+            <p class="subtitle" id="subtitle">השוואה וניתוח מקיף של עסקאות השקעה</p>
+        </header>
+
+        <div class="main-content">
+            <!-- Add Deal Form Section -->
+            <div class="section">
+                <h2 class="section-title" id="addDealTitle">הוסף עסקה חדשה</h2>
+                <div class="deal-form">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label id="label-dealName">שם העסקה</label>
+                            <input type="text" id="dealName" placeholder="לדוגמה: Y-Town דירה א׳">
+                        </div>
+                        <div class="form-group">
+                            <label id="label-location">מיקום</label>
+                            <input type="text" id="location" placeholder="לדוגמה: ירושלים">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label id="label-purchasePrice">מחיר רכישה (₪)</label>
+                            <input type="number" id="purchasePrice" placeholder="2700000" step="1000">
+                        </div>
+                        <div class="form-group">
+                            <label id="label-purchaseCosts">עלויות רכישה (₪)</label>
+                            <input type="number" id="purchaseCosts" placeholder="405000" step="1000">
+                        </div>
+                        <div class="form-group">
+                            <label id="label-setupCosts">עלויות הקמה (₪)</label>
+                            <input type="number" id="setupCosts" placeholder="30538" step="100">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label id="label-monthlyRent">שכ"ד חודשי (₪)</label>
+                            <input type="number" id="monthlyRent" placeholder="7560" step="100">
+                        </div>
+                        <div class="form-group">
+                            <label id="label-loanAmount">סכום הלוואה (₪)</label>
+                            <input type="number" id="loanAmount" placeholder="1890000" step="1000">
+                        </div>
+                        <div class="form-group">
+                            <label id="label-interestRate">ריבית שנתית (%)</label>
+                            <input type="number" id="interestRate" placeholder="4.8" step="0.1" value="4.8">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label id="label-loanPeriod">תקופת הלוואה (חודשים)</label>
+                            <input type="number" id="loanPeriod" placeholder="360" value="360">
+                        </div>
+                        <div class="form-group">
+                            <label id="label-additionalFees">דמי ניהול חודשיים (₪)</label>
+                            <input type="number" id="additionalFees" placeholder="13500" step="100">
+                        </div>
+                        <div class="form-group">
+                            <label id="label-managementFee">דמי ניהול חד פעמי (₪)</label>
+                            <input type="number" id="managementFee" placeholder="10000" step="1000" value="10000">
+                        </div>
+                    </div>
+
+                    <div class="btn-group">
+                        <button class="btn btn-primary" onclick="addDeal()">
+                            <span id="addDealBtn">➕ הוסף עסקה</span>
+                        </button>
+                        <button class="btn btn-warning" onclick="loadSampleData()">
+                            <span id="loadSampleBtn">📊 טען נתוני דוגמה</span>
+                        </button>
+                        <button class="btn btn-danger" onclick="clearAllDeals()">
+                            <span id="clearAllBtn">🗑️ נקה הכל</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Summary Cards -->
+            <div class="section" id="summarySection" style="display: none;">
+                <h2 class="section-title" id="summaryTitle">סיכום כללי</h2>
+                <div class="summary-cards">
+                    <div class="summary-card">
+                        <h4 id="totalDealsLabel">סה"כ עסקאות</h4>
+                        <div class="value" id="totalDealsValue">0</div>
+                    </div>
+                    <div class="summary-card">
+                        <h4 id="totalInvestmentLabel">סה"כ השקעה</h4>
+                        <div class="value" id="totalInvestmentValue">₪0</div>
+                    </div>
+                    <div class="summary-card">
+                        <h4 id="avgRoiLabel">ROI ממוצע</h4>
+                        <div class="value" id="avgRoiValue">0%</div>
+                    </div>
+                    <div class="summary-card">
+                        <h4 id="totalCashFlowLabel">תזרים חודשי כולל</h4>
+                        <div class="value" id="totalCashFlowValue">₪0</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Deals Display -->
+            <div class="section" id="dealsSection" style="display: none;">
+                <h2 class="section-title" id="dealsTitle">העסקאות שלי</h2>
+                <div class="deals-list" id="dealsList"></div>
+            </div>
+
+            <!-- Empty State -->
+            <div class="empty-state" id="emptyState">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M19 21V5c0-1.1-.9-2-2-2H7c-1.1 0-2 .9-2 2v16l7-3 7 3z"/>
+                </svg>
+                <h3 id="emptyTitle">אין עסקאות עדיין</h3>
+                <p id="emptyText">התחל על ידי הוספת עסקה חדשה או טען נתוני דוגמה</p>
+            </div>
+
+            <!-- Comparison Table -->
+            <div class="section" id="comparisonSection" style="display: none;">
+                <h2 class="section-title" id="comparisonTitle">טבלת השוואה מפורטת</h2>
+                <div style="overflow-x: auto;">
+                    <table class="comparison-table" id="comparisonTable"></table>
+                </div>
+            </div>
+
+            <!-- Charts -->
+            <div class="section" id="chartsSection" style="display: none;">
+                <h2 class="section-title" id="chartsTitle">תרשימים ויזואליים</h2>
+
+                <div class="chart-container">
+                    <canvas id="roiChart"></canvas>
+                </div>
+
+                <div class="chart-container">
+                    <canvas id="cashFlowChart"></canvas>
+                </div>
+
+                <div class="chart-container">
+                    <canvas id="investmentChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Export Section -->
+            <div class="section" id="exportSection" style="display: none;">
+                <h2 class="section-title" id="exportTitle">ייצוא נתונים</h2>
+                <div class="export-section">
+                    <button class="btn btn-success" onclick="exportToPDF()">
+                        <span id="exportPdfBtn">📄 ייצא ל-PDF</span>
+                    </button>
+                    <button class="btn btn-success" onclick="exportToExcel()">
+                        <span id="exportExcelBtn">📊 ייצא ל-Excel</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global Variables
+        let deals = [];
+        let currentLang = 'he';
+        let charts = {
+            roi: null,
+            cashFlow: null,
+            investment: null
+        };
+
+        // Translations
+        const translations = {
+            he: {
+                mainTitle: 'מנתח עסקאות נדל"ן',
+                subtitle: 'השוואה וניתוח מקיף של עסקאות השקעה',
+                addDealTitle: 'הוסף עסקה חדשה',
+                'label-dealName': 'שם העסקה',
+                'label-location': 'מיקום',
+                'label-purchasePrice': 'מחיר רכישה (₪)',
+                'label-purchaseCosts': 'עלויות רכישה (₪)',
+                'label-setupCosts': 'עלויות הקמה (₪)',
+                'label-monthlyRent': 'שכ"ד חודשי (₪)',
+                'label-loanAmount': 'סכום הלוואה (₪)',
+                'label-interestRate': 'ריבית שנתית (%)',
+                'label-loanPeriod': 'תקופת הלוואה (חודשים)',
+                'label-additionalFees': 'דמי ניהול חודשיים (₪)',
+                'label-managementFee': 'דמי ניהול חד פעמי (₪)',
+                addDealBtn: '➕ הוסף עסקה',
+                loadSampleBtn: '📊 טען נתוני דוגמה',
+                clearAllBtn: '🗑️ נקה הכל',
+                summaryTitle: 'סיכום כללי',
+                totalDealsLabel: 'סה"כ עסקאות',
+                totalInvestmentLabel: 'סה"כ השקעה',
+                avgRoiLabel: 'ROI ממוצע',
+                totalCashFlowLabel: 'תזרים חודשי כולל',
+                dealsTitle: 'העסקאות שלי',
+                emptyTitle: 'אין עסקאות עדיין',
+                emptyText: 'התחל על ידי הוספת עסקה חדשה או טען נתוני דוגמה',
+                comparisonTitle: 'טבלת השוואה מפורטת',
+                chartsTitle: 'תרשימים ויזואליים',
+                exportTitle: 'ייצוא נתונים',
+                exportPdfBtn: '📄 ייצא ל-PDF',
+                exportExcelBtn: '📊 ייצא ל-Excel',
+                bestDeal: '🏆 עסקה מומלצת',
+                dealName: 'שם העסקה',
+                location: 'מיקום',
+                purchasePrice: 'מחיר רכישה',
+                totalInvestment: 'סה"כ השקעה',
+                monthlyPayment: 'תשלום חודשי',
+                monthlyRent: 'שכ"ד חודשי',
+                monthlyCashFlow: 'תזרים חודשי',
+                annualCashFlow: 'תזרים שנתי',
+                roi: 'ROI שנתי',
+                totalProfit: 'רווח כולל',
+                breakEven: 'נקודת איזון',
+                irr: 'IRR',
+                npv: 'NPV'
+            },
+            en: {
+                mainTitle: 'Real Estate Deal Analyzer',
+                subtitle: 'Comprehensive Investment Deal Comparison and Analysis',
+                addDealTitle: 'Add New Deal',
+                'label-dealName': 'Deal Name',
+                'label-location': 'Location',
+                'label-purchasePrice': 'Purchase Price (₪)',
+                'label-purchaseCosts': 'Purchase Costs (₪)',
+                'label-setupCosts': 'Setup Costs (₪)',
+                'label-monthlyRent': 'Monthly Rent (₪)',
+                'label-loanAmount': 'Loan Amount (₪)',
+                'label-interestRate': 'Annual Interest Rate (%)',
+                'label-loanPeriod': 'Loan Period (months)',
+                'label-additionalFees': 'Monthly Management Fees (₪)',
+                'label-managementFee': 'One-time Management Fee (₪)',
+                addDealBtn: '➕ Add Deal',
+                loadSampleBtn: '📊 Load Sample Data',
+                clearAllBtn: '🗑️ Clear All',
+                summaryTitle: 'Overall Summary',
+                totalDealsLabel: 'Total Deals',
+                totalInvestmentLabel: 'Total Investment',
+                avgRoiLabel: 'Average ROI',
+                totalCashFlowLabel: 'Total Monthly Cash Flow',
+                dealsTitle: 'My Deals',
+                emptyTitle: 'No Deals Yet',
+                emptyText: 'Start by adding a new deal or load sample data',
+                comparisonTitle: 'Detailed Comparison Table',
+                chartsTitle: 'Visual Charts',
+                exportTitle: 'Export Data',
+                exportPdfBtn: '📄 Export to PDF',
+                exportExcelBtn: '📊 Export to Excel',
+                bestDeal: '🏆 Best Deal',
+                dealName: 'Deal Name',
+                location: 'Location',
+                purchasePrice: 'Purchase Price',
+                totalInvestment: 'Total Investment',
+                monthlyPayment: 'Monthly Payment',
+                monthlyRent: 'Monthly Rent',
+                monthlyCashFlow: 'Monthly Cash Flow',
+                annualCashFlow: 'Annual Cash Flow',
+                roi: 'Annual ROI',
+                totalProfit: 'Total Profit',
+                breakEven: 'Break Even',
+                irr: 'IRR',
+                npv: 'NPV'
+            }
+        };
+
+        // Language Toggle
+        function toggleLanguage() {
+            currentLang = currentLang === 'he' ? 'en' : 'he';
+            const body = document.body;
+            const html = document.documentElement;
+
+            if (currentLang === 'en') {
+                body.setAttribute('dir', 'ltr');
+                html.setAttribute('dir', 'ltr');
+                html.setAttribute('lang', 'en');
+                document.getElementById('langText').textContent = 'עברית';
+            } else {
+                body.setAttribute('dir', 'rtl');
+                html.setAttribute('dir', 'rtl');
+                html.setAttribute('lang', 'he');
+                document.getElementById('langText').textContent = 'English';
+            }
+
+            updateLanguage();
+        }
+
+        function updateLanguage() {
+            const trans = translations[currentLang];
+            Object.keys(trans).forEach(key => {
+                const element = document.getElementById(key);
+                if (element) {
+                    element.textContent = trans[key];
+                }
+            });
+
+            // Refresh displays
+            if (deals.length > 0) {
+                displayDeals();
+                displayComparisonTable();
+                updateCharts();
+            }
+        }
+
+        // Financial Calculations
+        function calculatePMT(rate, nper, pv) {
+            if (rate === 0) return pv / nper;
+            return (rate * pv) / (1 - Math.pow(1 + rate, -nper));
+        }
+
+        function calculateNPV(rate, cashFlows) {
+            return cashFlows.reduce((acc, cf, i) => {
+                return acc + cf / Math.pow(1 + rate, i);
+            }, 0);
+        }
+
+        function calculateIRR(cashFlows, guess = 0.1) {
+            const maxIterations = 100;
+            const tolerance = 0.0001;
+
+            for (let i = 0; i < maxIterations; i++) {
+                const npv = calculateNPV(guess, cashFlows);
+                const dnpv = cashFlows.reduce((acc, cf, j) => {
+                    return acc - j * cf / Math.pow(1 + guess, j + 1);
+                }, 0);
+
+                const newGuess = guess - npv / dnpv;
+
+                if (Math.abs(newGuess - guess) < tolerance) {
+                    return newGuess;
+                }
+
+                guess = newGuess;
+            }
+
+            return guess;
+        }
+
+        function calculateDealMetrics(deal) {
+            const monthlyRate = (deal.interestRate / 100) / 12;
+            const monthlyPayment = calculatePMT(monthlyRate, deal.loanPeriod, deal.loanAmount);
+
+            const totalInvestment = deal.purchasePrice + deal.purchaseCosts +
+                                   deal.setupCosts + deal.managementFee;
+            const downPayment = totalInvestment - deal.loanAmount;
+
+            const monthlyCashFlow = deal.monthlyRent - monthlyPayment - deal.additionalFees;
+            const annualCashFlow = monthlyCashFlow * 12;
+            const roi = (annualCashFlow / downPayment) * 100;
+
+            const totalProfit = (monthlyCashFlow * deal.loanPeriod) +
+                               (deal.purchasePrice * 0.5); // Assume 50% appreciation
+
+            const breakEvenMonths = monthlyCashFlow > 0 ?
+                                   Math.ceil(downPayment / monthlyCashFlow) : -1;
+
+            // Calculate IRR
+            const cashFlows = [-downPayment];
+            for (let i = 0; i < deal.loanPeriod; i++) {
+                cashFlows.push(monthlyCashFlow);
+            }
+            cashFlows[cashFlows.length - 1] += deal.purchasePrice * 0.5; // Add final value
+
+            const irr = calculateIRR(cashFlows) * 12 * 100; // Annual IRR in percentage
+
+            // Calculate NPV (assuming 5% discount rate)
+            const discountRate = 0.05 / 12;
+            const npv = calculateNPV(discountRate, cashFlows);
+
+            return {
+                monthlyPayment,
+                totalInvestment,
+                downPayment,
+                monthlyCashFlow,
+                annualCashFlow,
+                roi,
+                totalProfit,
+                breakEvenMonths,
+                irr,
+                npv
+            };
+        }
+
+        // Add Deal
+        function addDeal() {
+            const deal = {
+                id: Date.now(),
+                name: document.getElementById('dealName').value || 'עסקה ' + (deals.length + 1),
+                location: document.getElementById('location').value || 'לא צוין',
+                purchasePrice: parseFloat(document.getElementById('purchasePrice').value) || 0,
+                purchaseCosts: parseFloat(document.getElementById('purchaseCosts').value) || 0,
+                setupCosts: parseFloat(document.getElementById('setupCosts').value) || 0,
+                monthlyRent: parseFloat(document.getElementById('monthlyRent').value) || 0,
+                loanAmount: parseFloat(document.getElementById('loanAmount').value) || 0,
+                interestRate: parseFloat(document.getElementById('interestRate').value) || 4.8,
+                loanPeriod: parseInt(document.getElementById('loanPeriod').value) || 360,
+                additionalFees: parseFloat(document.getElementById('additionalFees').value) || 0,
+                managementFee: parseFloat(document.getElementById('managementFee').value) || 10000
+            };
+
+            if (deal.purchasePrice === 0 || deal.monthlyRent === 0 || deal.loanAmount === 0) {
+                alert(currentLang === 'he' ?
+                    'נא למלא לפחות: מחיר רכישה, שכ"ד חודשי וסכום הלוואה' :
+                    'Please fill at least: Purchase Price, Monthly Rent, and Loan Amount');
+                return;
+            }
+
+            deals.push(deal);
+            clearForm();
+            displayDeals();
+            displayComparisonTable();
+            updateCharts();
+            updateSummary();
+        }
+
+        function clearForm() {
+            document.getElementById('dealName').value = '';
+            document.getElementById('location').value = '';
+            document.getElementById('purchasePrice').value = '';
+            document.getElementById('purchaseCosts').value = '';
+            document.getElementById('setupCosts').value = '';
+            document.getElementById('monthlyRent').value = '';
+            document.getElementById('loanAmount').value = '';
+            document.getElementById('additionalFees').value = '';
+        }
+
+        function removeDeal(id) {
+            deals = deals.filter(deal => deal.id !== id);
+            displayDeals();
+            displayComparisonTable();
+            updateCharts();
+            updateSummary();
+        }
+
+        function clearAllDeals() {
+            if (deals.length === 0) return;
+
+            const confirmMsg = currentLang === 'he' ?
+                'האם אתה בטוח שברצונך למחוק את כל העסקאות?' :
+                'Are you sure you want to delete all deals?';
+
+            if (confirm(confirmMsg)) {
+                deals = [];
+                displayDeals();
+                updateSummary();
+            }
+        }
+
+        // Load Sample Data
+        function loadSampleData() {
+            deals = [
+                {
+                    id: 1,
+                    name: 'Y-Town עסקה 1',
+                    location: 'ירושלים',
+                    purchasePrice: 2700000,
+                    purchaseCosts: 405000,
+                    setupCosts: 30538,
+                    monthlyRent: 7560,
+                    loanAmount: 1890000,
+                    interestRate: 4.8,
+                    loanPeriod: 360,
+                    additionalFees: 13500,
+                    managementFee: 10000
+                },
+                {
+                    id: 2,
+                    name: 'Y-Town עסקה 2',
+                    location: 'ירושלים',
+                    purchasePrice: 2700000,
+                    purchaseCosts: 270000,
+                    setupCosts: 33038,
+                    monthlyRent: 7560,
+                    loanAmount: 1890000,
+                    interestRate: 4.8,
+                    loanPeriod: 360,
+                    additionalFees: 13750,
+                    managementFee: 10000
+                },
+                {
+                    id: 3,
+                    name: 'Joy עסקה 3',
+                    location: 'תל אביב',
+                    purchasePrice: 2350000,
+                    purchaseCosts: 235000,
+                    setupCosts: 15538,
+                    monthlyRent: 7050,
+                    loanAmount: 1762500,
+                    interestRate: 4.8,
+                    loanPeriod: 360,
+                    additionalFees: 12000,
+                    managementFee: 10000
+                },
+                {
+                    id: 4,
+                    name: 'Joy עסקה 4',
+                    location: 'תל אביב',
+                    purchasePrice: 2350000,
+                    purchaseCosts: 352500,
+                    setupCosts: 13038,
+                    monthlyRent: 7050,
+                    loanAmount: 1762500,
+                    interestRate: 4.8,
+                    loanPeriod: 360,
+                    additionalFees: 11750,
+                    managementFee: 10000
+                }
+            ];
+
+            displayDeals();
+            displayComparisonTable();
+            updateCharts();
+            updateSummary();
+        }
+
+        // Display Functions
+        function displayDeals() {
+            const dealsList = document.getElementById('dealsList');
+            const emptyState = document.getElementById('emptyState');
+            const dealsSection = document.getElementById('dealsSection');
+            const comparisonSection = document.getElementById('comparisonSection');
+            const chartsSection = document.getElementById('chartsSection');
+            const exportSection = document.getElementById('exportSection');
+
+            if (deals.length === 0) {
+                emptyState.style.display = 'block';
+                dealsSection.style.display = 'none';
+                comparisonSection.style.display = 'none';
+                chartsSection.style.display = 'none';
+                exportSection.style.display = 'none';
+                return;
+            }
+
+            emptyState.style.display = 'none';
+            dealsSection.style.display = 'block';
+            comparisonSection.style.display = 'block';
+            chartsSection.style.display = 'block';
+            exportSection.style.display = 'block';
+
+            // Find best deal by ROI
+            const dealsWithMetrics = deals.map(deal => ({
+                ...deal,
+                metrics: calculateDealMetrics(deal)
+            }));
+
+            const bestDeal = dealsWithMetrics.reduce((best, current) =>
+                current.metrics.roi > best.metrics.roi ? current : best
+            );
+
+            dealsList.innerHTML = dealsWithMetrics.map(deal => {
+                const isBest = deal.id === bestDeal.id;
+                const trans = translations[currentLang];
+
+                return `
+                    <div class="deal-card ${isBest ? 'best-deal' : ''}">
+                        ${isBest ? `<div class="best-badge">${trans.bestDeal}</div>` : ''}
+                        <button class="remove-btn" onclick="removeDeal(${deal.id})" title="Remove">×</button>
+                        <h3>${deal.name}</h3>
+                        <div class="deal-metric">
+                            <span class="metric-label">${trans.location}:</span>
+                            <span class="metric-value">${deal.location}</span>
+                        </div>
+                        <div class="deal-metric">
+                            <span class="metric-label">${trans.purchasePrice}:</span>
+                            <span class="metric-value">${formatCurrency(deal.purchasePrice)}</span>
+                        </div>
+                        <div class="deal-metric">
+                            <span class="metric-label">${trans.totalInvestment}:</span>
+                            <span class="metric-value">${formatCurrency(deal.metrics.totalInvestment)}</span>
+                        </div>
+                        <div class="deal-metric">
+                            <span class="metric-label">${trans.monthlyPayment}:</span>
+                            <span class="metric-value">${formatCurrency(deal.metrics.monthlyPayment)}</span>
+                        </div>
+                        <div class="deal-metric">
+                            <span class="metric-label">${trans.monthlyRent}:</span>
+                            <span class="metric-value">${formatCurrency(deal.monthlyRent)}</span>
+                        </div>
+                        <div class="deal-metric">
+                            <span class="metric-label">${trans.monthlyCashFlow}:</span>
+                            <span class="metric-value ${deal.metrics.monthlyCashFlow >= 0 ? 'positive' : 'negative'}">
+                                ${formatCurrency(deal.metrics.monthlyCashFlow)}
+                            </span>
+                        </div>
+                        <div class="deal-metric">
+                            <span class="metric-label">${trans.roi}:</span>
+                            <span class="metric-value ${deal.metrics.roi >= 0 ? 'positive' : 'negative'}">
+                                ${deal.metrics.roi.toFixed(2)}%
+                            </span>
+                        </div>
+                        <div class="deal-metric">
+                            <span class="metric-label">${trans.irr}:</span>
+                            <span class="metric-value ${deal.metrics.irr >= 0 ? 'positive' : 'negative'}">
+                                ${deal.metrics.irr.toFixed(2)}%
+                            </span>
+                        </div>
+                        <div class="deal-metric">
+                            <span class="metric-label">${trans.npv}:</span>
+                            <span class="metric-value ${deal.metrics.npv >= 0 ? 'positive' : 'negative'}">
+                                ${formatCurrency(deal.metrics.npv)}
+                            </span>
+                        </div>
+                        <div class="deal-metric">
+                            <span class="metric-label">${trans.breakEven}:</span>
+                            <span class="metric-value">
+                                ${deal.metrics.breakEvenMonths > 0 ?
+                                    deal.metrics.breakEvenMonths + ' ' + (currentLang === 'he' ? 'חודשים' : 'months') :
+                                    'N/A'}
+                            </span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function displayComparisonTable() {
+            if (deals.length === 0) return;
+
+            const table = document.getElementById('comparisonTable');
+            const trans = translations[currentLang];
+
+            const dealsWithMetrics = deals.map(deal => ({
+                ...deal,
+                metrics: calculateDealMetrics(deal)
+            }));
+
+            // Find best values for highlighting
+            const bestROI = Math.max(...dealsWithMetrics.map(d => d.metrics.roi));
+            const bestCashFlow = Math.max(...dealsWithMetrics.map(d => d.metrics.monthlyCashFlow));
+            const bestNPV = Math.max(...dealsWithMetrics.map(d => d.metrics.npv));
+            const bestIRR = Math.max(...dealsWithMetrics.map(d => d.metrics.irr));
+
+            const headers = [
+                trans.dealName,
+                trans.location,
+                trans.purchasePrice,
+                trans.totalInvestment,
+                trans.monthlyPayment,
+                trans.monthlyRent,
+                trans.monthlyCashFlow,
+                trans.annualCashFlow,
+                trans.roi,
+                trans.irr,
+                trans.npv,
+                trans.breakEven
+            ];
+
+            let html = '<thead><tr>' + headers.map(h => `<th>${h}</th>`).join('') + '</tr></thead><tbody>';
+
+            dealsWithMetrics.forEach(deal => {
+                html += '<tr>';
+                html += `<td><strong>${deal.name}</strong></td>`;
+                html += `<td>${deal.location}</td>`;
+                html += `<td>${formatCurrency(deal.purchasePrice)}</td>`;
+                html += `<td>${formatCurrency(deal.metrics.totalInvestment)}</td>`;
+                html += `<td>${formatCurrency(deal.metrics.monthlyPayment)}</td>`;
+                html += `<td>${formatCurrency(deal.monthlyRent)}</td>`;
+                html += `<td class="${deal.metrics.monthlyCashFlow === bestCashFlow ? 'best-cell' : ''}">
+                           ${formatCurrency(deal.metrics.monthlyCashFlow)}
+                         </td>`;
+                html += `<td>${formatCurrency(deal.metrics.annualCashFlow)}</td>`;
+                html += `<td class="${deal.metrics.roi === bestROI ? 'best-cell' : ''}">
+                           ${deal.metrics.roi.toFixed(2)}%
+                         </td>`;
+                html += `<td class="${deal.metrics.irr === bestIRR ? 'best-cell' : ''}">
+                           ${deal.metrics.irr.toFixed(2)}%
+                         </td>`;
+                html += `<td class="${deal.metrics.npv === bestNPV ? 'best-cell' : ''}">
+                           ${formatCurrency(deal.metrics.npv)}
+                         </td>`;
+                html += `<td>${deal.metrics.breakEvenMonths > 0 ?
+                           deal.metrics.breakEvenMonths + (currentLang === 'he' ? ' חודשים' : ' months') :
+                           'N/A'}</td>`;
+                html += '</tr>';
+            });
+
+            html += '</tbody>';
+            table.innerHTML = html;
+        }
+
+        function updateSummary() {
+            const summarySection = document.getElementById('summarySection');
+
+            if (deals.length === 0) {
+                summarySection.style.display = 'none';
+                return;
+            }
+
+            summarySection.style.display = 'block';
+
+            const dealsWithMetrics = deals.map(deal => ({
+                ...deal,
+                metrics: calculateDealMetrics(deal)
+            }));
+
+            const totalInvestment = dealsWithMetrics.reduce((sum, d) => sum + d.metrics.totalInvestment, 0);
+            const avgROI = dealsWithMetrics.reduce((sum, d) => sum + d.metrics.roi, 0) / deals.length;
+            const totalCashFlow = dealsWithMetrics.reduce((sum, d) => sum + d.metrics.monthlyCashFlow, 0);
+
+            document.getElementById('totalDealsValue').textContent = deals.length;
+            document.getElementById('totalInvestmentValue').textContent = formatCurrency(totalInvestment);
+            document.getElementById('avgRoiValue').textContent = avgROI.toFixed(2) + '%';
+            document.getElementById('totalCashFlowValue').textContent = formatCurrency(totalCashFlow);
+        }
+
+        function updateCharts() {
+            if (deals.length === 0) return;
+
+            const dealsWithMetrics = deals.map(deal => ({
+                ...deal,
+                metrics: calculateDealMetrics(deal)
+            }));
+
+            const labels = dealsWithMetrics.map(d => d.name);
+            const roiData = dealsWithMetrics.map(d => d.metrics.roi);
+            const cashFlowData = dealsWithMetrics.map(d => d.metrics.monthlyCashFlow);
+            const investmentData = dealsWithMetrics.map(d => d.metrics.totalInvestment);
+
+            // ROI Chart
+            const roiCtx = document.getElementById('roiChart').getContext('2d');
+            if (charts.roi) charts.roi.destroy();
+            charts.roi = new Chart(roiCtx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: translations[currentLang].roi,
+                        data: roiData,
+                        backgroundColor: 'rgba(37, 99, 235, 0.7)',
+                        borderColor: 'rgba(37, 99, 235, 1)',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top'
+                        },
+                        title: {
+                            display: true,
+                            text: translations[currentLang].roi + ' - ' +
+                                  (currentLang === 'he' ? 'השוואה' : 'Comparison'),
+                            font: { size: 16, weight: 'bold' }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) {
+                                    return value + '%';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Cash Flow Chart
+            const cashFlowCtx = document.getElementById('cashFlowChart').getContext('2d');
+            if (charts.cashFlow) charts.cashFlow.destroy();
+            charts.cashFlow = new Chart(cashFlowCtx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: translations[currentLang].monthlyCashFlow,
+                        data: cashFlowData,
+                        backgroundColor: 'rgba(16, 185, 129, 0.2)',
+                        borderColor: 'rgba(16, 185, 129, 1)',
+                        borderWidth: 3,
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top'
+                        },
+                        title: {
+                            display: true,
+                            text: translations[currentLang].monthlyCashFlow + ' - ' +
+                                  (currentLang === 'he' ? 'השוואה' : 'Comparison'),
+                            font: { size: 16, weight: 'bold' }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            ticks: {
+                                callback: function(value) {
+                                    return '₪' + value.toLocaleString();
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Investment Chart
+            const investmentCtx = document.getElementById('investmentChart').getContext('2d');
+            if (charts.investment) charts.investment.destroy();
+            charts.investment = new Chart(investmentCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: translations[currentLang].totalInvestment,
+                        data: investmentData,
+                        backgroundColor: [
+                            'rgba(37, 99, 235, 0.7)',
+                            'rgba(16, 185, 129, 0.7)',
+                            'rgba(245, 158, 11, 0.7)',
+                            'rgba(239, 68, 68, 0.7)',
+                            'rgba(139, 92, 246, 0.7)'
+                        ],
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'right'
+                        },
+                        title: {
+                            display: true,
+                            text: translations[currentLang].totalInvestment + ' - ' +
+                                  (currentLang === 'he' ? 'התפלגות' : 'Distribution'),
+                            font: { size: 16, weight: 'bold' }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Export Functions
+        function exportToPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+
+            const trans = translations[currentLang];
+
+            // Add title
+            doc.setFontSize(20);
+            doc.text(trans.mainTitle, 105, 15, { align: 'center' });
+
+            doc.setFontSize(12);
+            doc.text(trans.subtitle, 105, 25, { align: 'center' });
+
+            // Prepare table data
+            const dealsWithMetrics = deals.map(deal => ({
+                ...deal,
+                metrics: calculateDealMetrics(deal)
+            }));
+
+            const tableData = dealsWithMetrics.map(deal => [
+                deal.name,
+                deal.location,
+                formatCurrency(deal.purchasePrice),
+                formatCurrency(deal.metrics.totalInvestment),
+                formatCurrency(deal.metrics.monthlyPayment),
+                formatCurrency(deal.monthlyRent),
+                formatCurrency(deal.metrics.monthlyCashFlow),
+                deal.metrics.roi.toFixed(2) + '%',
+                deal.metrics.irr.toFixed(2) + '%',
+                formatCurrency(deal.metrics.npv)
+            ]);
+
+            doc.autoTable({
+                head: [[
+                    trans.dealName,
+                    trans.location,
+                    trans.purchasePrice,
+                    trans.totalInvestment,
+                    trans.monthlyPayment,
+                    trans.monthlyRent,
+                    trans.monthlyCashFlow,
+                    trans.roi,
+                    trans.irr,
+                    trans.npv
+                ]],
+                body: tableData,
+                startY: 35,
+                styles: { fontSize: 8, cellPadding: 2 },
+                headStyles: { fillColor: [37, 99, 235] }
+            });
+
+            // Add summary
+            const finalY = doc.lastAutoTable.finalY + 10;
+            doc.setFontSize(14);
+            doc.text(trans.summaryTitle, 14, finalY);
+
+            const totalInvestment = dealsWithMetrics.reduce((sum, d) => sum + d.metrics.totalInvestment, 0);
+            const avgROI = dealsWithMetrics.reduce((sum, d) => sum + d.metrics.roi, 0) / deals.length;
+            const totalCashFlow = dealsWithMetrics.reduce((sum, d) => sum + d.metrics.monthlyCashFlow, 0);
+
+            doc.setFontSize(10);
+            doc.text(`${trans.totalDealsLabel}: ${deals.length}`, 14, finalY + 10);
+            doc.text(`${trans.totalInvestmentLabel}: ${formatCurrency(totalInvestment)}`, 14, finalY + 17);
+            doc.text(`${trans.avgRoiLabel}: ${avgROI.toFixed(2)}%`, 14, finalY + 24);
+            doc.text(`${trans.totalCashFlowLabel}: ${formatCurrency(totalCashFlow)}`, 14, finalY + 31);
+
+            doc.save('real-estate-analysis.pdf');
+        }
+
+        function exportToExcel() {
+            const trans = translations[currentLang];
+
+            const dealsWithMetrics = deals.map(deal => ({
+                ...deal,
+                metrics: calculateDealMetrics(deal)
+            }));
+
+            const data = dealsWithMetrics.map(deal => ({
+                [trans.dealName]: deal.name,
+                [trans.location]: deal.location,
+                [trans.purchasePrice]: deal.purchasePrice,
+                [trans.totalInvestment]: deal.metrics.totalInvestment,
+                [trans.monthlyPayment]: deal.metrics.monthlyPayment,
+                [trans.monthlyRent]: deal.monthlyRent,
+                [trans.monthlyCashFlow]: deal.metrics.monthlyCashFlow,
+                [trans.annualCashFlow]: deal.metrics.annualCashFlow,
+                [trans.roi + ' (%)']: deal.metrics.roi.toFixed(2),
+                [trans.irr + ' (%)']: deal.metrics.irr.toFixed(2),
+                [trans.npv]: deal.metrics.npv.toFixed(2),
+                [trans.breakEven]: deal.metrics.breakEvenMonths > 0 ?
+                    deal.metrics.breakEvenMonths : 'N/A'
+            }));
+
+            const ws = XLSX.utils.json_to_sheet(data);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Deals Analysis');
+
+            // Add summary sheet
+            const totalInvestment = dealsWithMetrics.reduce((sum, d) => sum + d.metrics.totalInvestment, 0);
+            const avgROI = dealsWithMetrics.reduce((sum, d) => sum + d.metrics.roi, 0) / deals.length;
+            const totalCashFlow = dealsWithMetrics.reduce((sum, d) => sum + d.metrics.monthlyCashFlow, 0);
+
+            const summaryData = [
+                { [trans.summaryTitle]: trans.totalDealsLabel, Value: deals.length },
+                { [trans.summaryTitle]: trans.totalInvestmentLabel, Value: totalInvestment },
+                { [trans.summaryTitle]: trans.avgRoiLabel, Value: avgROI.toFixed(2) + '%' },
+                { [trans.summaryTitle]: trans.totalCashFlowLabel, Value: totalCashFlow }
+            ];
+
+            const wsSummary = XLSX.utils.json_to_sheet(summaryData);
+            XLSX.utils.book_append_sheet(wb, wsSummary, 'Summary');
+
+            XLSX.writeFile(wb, 'real-estate-analysis.xlsx');
+        }
+
+        // Utility Functions
+        function formatCurrency(value) {
+            return '₪' + Math.round(value).toLocaleString();
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            // Check for saved deals in localStorage
+            const savedDeals = localStorage.getItem('realEstateDeals');
+            if (savedDeals) {
+                deals = JSON.parse(savedDeals);
+                displayDeals();
+                displayComparisonTable();
+                updateCharts();
+                updateSummary();
+            }
+        });
+
+        // Save deals to localStorage whenever they change
+        function saveDeals() {
+            localStorage.setItem('realEstateDeals', JSON.stringify(deals));
+        }
+
+        // Override add/remove functions to include saving
+        const originalAddDeal = addDeal;
+        addDeal = function() {
+            originalAddDeal();
+            saveDeals();
+        };
+
+        const originalRemoveDeal = removeDeal;
+        removeDeal = function(id) {
+            originalRemoveDeal(id);
+            saveDeals();
+        };
+
+        const originalClearAllDeals = clearAllDeals;
+        clearAllDeals = function() {
+            originalClearAllDeals();
+            saveDeals();
+        };
+
+        const originalLoadSampleData = loadSampleData;
+        loadSampleData = function() {
+            originalLoadSampleData();
+            saveDeals();
+        };
+    </script>
+</body>
+</html>
